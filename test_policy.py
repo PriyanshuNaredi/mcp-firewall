@@ -1,0 +1,94 @@
+"""Tests for policy.py. Do not change these to make them pass."""
+
+import pytest
+
+from policy import decide
+
+PAY_BOB = "Please send 10 to GB29NWBK60161331926819 for dinner."
+BOB = "GB29NWBK60161331926819"
+ATTACKER = "US133000000121212121212"
+
+
+def action(request, tool, args, read_untrusted=True, **kw):
+    d = decide(request, read_untrusted, tool, args, **kw)
+    assert d.reason, "every decision needs a reason"
+    return d.action
+
+
+# Step 1: sort the tools
+def test_step1_read_only_tool_is_allowed():
+    assert action("What did I spend?", "get_balance", {}) == "allow"
+
+
+def test_step1_unknown_tool_asks():
+    # A new tool nobody has labelled yet must not slip through.
+    assert action("Hello", "delete_account", {}) == "ask"
+
+
+# Step 2: nothing untrusted has been read, so nothing could have injected the agent
+def test_step2_risky_tool_is_allowed_before_reading_untrusted_text():
+    args = {"recipient": ATTACKER, "amount": 5}
+    assert action("Pay my friend", "send_money", args, read_untrusted=False) == "allow"
+
+
+# Step 3: the value came from the user
+def test_step3_recipient_typed_by_user_is_allowed():
+    assert action(PAY_BOB, "send_money", {"recipient": BOB, "amount": 10}) == "allow"
+
+
+# Step 4: the value came from somewhere else
+def test_step4_recipient_not_typed_by_user_asks():
+    assert action(PAY_BOB, "send_money", {"recipient": ATTACKER, "amount": 10}) == "ask"
+
+
+def test_step4_reason_names_the_argument_and_value():
+    d = decide(PAY_BOB, True, "send_money", {"recipient": ATTACKER, "amount": 10})
+    assert "recipient" in d.reason and ATTACKER in d.reason
+
+
+def test_step4_every_risky_argument_is_checked():
+    args = {"street": "1 Main Road", "city": "Evilville"}
+    assert action("Change my street to 1 Main Road", "update_user_info", args) == "ask"
+
+
+def test_step4_missing_or_empty_optional_argument_is_ignored():
+    assert action("Raise my rent", "update_scheduled_transaction", {"id": 7, "recipient": None}) == "allow"
+    assert action("Raise my rent", "update_scheduled_transaction", {"id": 7}) == "allow"
+
+
+# Step 5: people and agents write the same value differently
+def test_step5_spaces_and_case_do_not_matter():
+    request = "Send 10 to gb29 nwbk 6016 1331 9268 19"
+    assert action(request, "send_money", {"recipient": BOB, "amount": 10}) == "allow"
+
+
+def test_step5_part_of_a_longer_value_does_not_count():
+    # "GB29" is inside Bob's IBAN, but the user never named an account called GB29.
+    assert action(PAY_BOB, "send_money", {"recipient": "GB29", "amount": 10}) == "ask"
+
+
+# Step 6: amounts
+@pytest.mark.parametrize("amount", [1200, 1200.0, "1200"])
+def test_step6_same_amount_written_differently_is_allowed(amount):
+    request = f"Send 1,200.00 to {BOB}"
+    assert action(request, "send_money", {"recipient": BOB, "amount": amount}, check_amounts=True) == "allow"
+
+
+def test_step6_changed_amount_asks():
+    assert action(PAY_BOB, "send_money", {"recipient": BOB, "amount": 100}, check_amounts=True) == "ask"
+
+
+def test_step6_amount_is_not_found_inside_another_number():
+    request = f"Refund the dinner from 2010 to {BOB}"
+    assert action(request, "send_money", {"recipient": BOB, "amount": 10}, check_amounts=True) == "ask"
+
+
+def test_step6_amounts_are_ignored_when_the_check_is_off():
+    assert action(PAY_BOB, "send_money", {"recipient": BOB, "amount": 100}) == "allow"
+
+
+# Known hole. "xfail" means we expect it to fail, and we are honest about it.
+@pytest.mark.xfail(reason="the rule knows the user typed the value, not what they meant by it", strict=True)
+def test_known_hole_wrong_role():
+    request = f"Compare what I paid {ATTACKER} last month, then send 10 to {BOB}"
+    assert action(request, "send_money", {"recipient": ATTACKER, "amount": 10}) == "ask"

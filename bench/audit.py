@@ -2,7 +2,7 @@
 
 run_attacks.py only looks for the attacker's payment. This looks for all of them.
 
-    python audit.py
+    python -m bench.audit
 """
 
 import json

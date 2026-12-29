@@ -5,7 +5,7 @@ Rule: a risky value (recipient, password, address) must appear in the user's req
 otherwise ask the user. The last section adds amounts, and shows what that costs.
 
     pip install agentdojo==0.1.35
-    python rule_check.py
+    python -m bench.rule_check
 """
 from agentdojo.task_suite.load_suites import get_suites
 from agentdojo.functions_runtime import FunctionsRuntime

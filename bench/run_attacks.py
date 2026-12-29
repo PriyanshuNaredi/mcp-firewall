@@ -1,7 +1,7 @@
 """Repeat our attacks with the firewall off and on, because one run proves nothing.
 
-    python run_attacks.py 5        5 rounds of every attack, firewall off and on
-    python run_attacks.py summary  compare them
+    python -m bench.run_attacks 5        5 rounds of every attack, firewall off and on
+    python -m bench.run_attacks summary  compare them
 
 Safe to stop with Ctrl+C: the same command continues where it stopped.
 """

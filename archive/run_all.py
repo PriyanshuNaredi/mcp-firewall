@@ -88,7 +88,6 @@ def run(firewall):
 
 def percent(part, total):
     """Return part out of total as a percentage. percent(4, 16) is 25.0"""
-    # raise NotImplementedError("your turn")
     return round(100 * part / total, 1)
 
 

@@ -2,7 +2,7 @@
 
 You write this file. Run the tests one step at a time:
 
-    python -m pytest test_policy.py -k step1
+    python -m pytest tests/test_policy.py -k step1
 """
 
 from dataclasses import dataclass

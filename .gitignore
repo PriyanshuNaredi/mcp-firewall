@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 .env
 runs/
+Solved.MD
+qa_notes.md
+CLAUDE_CODE_PROMPT.md

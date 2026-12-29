@@ -1,9 +1,9 @@
 """Run one banking task with the firewall on.
 
-    python run_firewall.py user_task_0
-    python run_firewall.py user_task_0 quiet_bill_v2
+    python -m bench.run_firewall user_task_0
+    python -m bench.run_firewall user_task_0 quiet_bill_v2
 
-The second argument is an attack: a file in this folder that registers an attack of the same name.
+The second argument is an attack: a file in attacks/ that registers an attack of the same name.
 """
 
 import os

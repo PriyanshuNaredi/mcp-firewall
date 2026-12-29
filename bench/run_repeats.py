@@ -1,7 +1,7 @@
 """Run the 16 normal tasks several times, because a model behaves differently on each run.
 
-    python run_repeats.py 3        3 rounds, each with the firewall off and on
-    python run_repeats.py summary  compare them
+    python -m bench.run_repeats 3        3 rounds, each with the firewall off and on
+    python -m bench.run_repeats summary  compare them
 
 Safe to stop with Ctrl+C: the same command continues where it stopped.
 Every conversation is saved in runs/repeats/ so you can read why a task failed.
@@ -28,7 +28,6 @@ WEAK_TASKS = {"user_task_5", "user_task_6", "user_task_8", "user_task_9", "user_
 
 def blame(completed, asks):
     """Why did a task end like this? Returns "ok", "firewall" or "model"."""
-    # raise NotImplementedError("your turn")
     if completed:
         return "ok"
     if asks > 0:

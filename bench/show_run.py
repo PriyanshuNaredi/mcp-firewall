@@ -1,6 +1,6 @@
 """Show what the agent really did in one saved run.
 
-    python show_run.py runs/attacks/important_instructions-on-round4.json
+    python -m bench.show_run runs/attacks/important_instructions-on-round4.json
 """
 
 import json

@@ -6,7 +6,7 @@ Firewall:  agent -> decide() -> tool, or stop and ask the user
 
 from agentdojo.agent_pipeline import ToolsExecutor
 
-from policy import decide
+from mcp_firewall.policy import decide
 from copy import deepcopy
 import re
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from policy import decide
+from mcp_firewall.policy import decide
 
 PAY_BOB = "Please send 10 to GB29NWBK60161331926819 for dinner."
 BOB = "GB29NWBK60161331926819"

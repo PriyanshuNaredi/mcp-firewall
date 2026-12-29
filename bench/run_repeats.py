@@ -16,9 +16,9 @@ from pathlib import Path
 import openai
 from agentdojo.task_suite.load_suites import get_suites
 
-from run_all import Recorder, build_agent, percent
+from bench.common import Recorder, build_agent, percent
 
-RESULTS = Path("repeats.csv")
+RESULTS = Path("results/repeats.csv")
 LOGS = Path("runs/repeats")
 COLUMNS = ["round", "firewall", "task", "completed", "asks", "seconds", "error"]
 

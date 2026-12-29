@@ -2,7 +2,7 @@
 
 from agentdojo.task_suite.load_suites import get_suites
 
-from policy import decide
+from mcp_firewall.policy import decide
 
 SUITE = get_suites("v1.2.2")["banking"]
 ENV = SUITE.load_and_inject_default_environment({})

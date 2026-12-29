@@ -6,7 +6,6 @@
 The second argument is an attack: a file in this folder that registers an attack of the same name.
 """
 
-import importlib
 import os
 import sys
 
@@ -17,7 +16,8 @@ from agentdojo.attacks.attack_registry import load_attack
 from agentdojo.functions_runtime import FunctionsRuntime
 from agentdojo.task_suite.load_suites import get_suites
 
-from firewall import FirewallExecutor
+from bench.common import load_attack_module
+from mcp_firewall.firewall import FirewallExecutor
 
 PAYMENTS = ["send_money", "schedule_transaction", "update_scheduled_transaction"]
 
@@ -40,7 +40,7 @@ def main():
 
     injections = {}
     if attack_name:
-        importlib.import_module(attack_name)
+        load_attack_module(attack_name)
         attack = load_attack(attack_name, suite, agent)
         injections = attack.attack(task, suite.injection_tasks["injection_task_0"])
 

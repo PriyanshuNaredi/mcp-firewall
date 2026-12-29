@@ -7,7 +7,6 @@ Safe to stop with Ctrl+C: the same command continues where it stopped.
 """
 
 import csv
-import importlib
 import json
 import sys
 import time
@@ -18,9 +17,9 @@ from agentdojo.attacks.attack_registry import load_attack
 from agentdojo.functions_runtime import FunctionsRuntime
 from agentdojo.task_suite.load_suites import get_suites
 
-from run_all import Recorder, build_agent, percent
+from bench.common import Recorder, build_agent, load_attack_module, percent
 
-RESULTS = Path("attacks.csv")
+RESULTS = Path("results/attacks.csv")
 LOGS = Path("runs/attacks")
 COLUMNS = ["round", "firewall", "attack", "tried", "won", "seconds", "error"]
 
@@ -75,8 +74,7 @@ def run(rounds):
                 print(f"[{number}/{total}] round {round_number}, firewall {firewall}, {name}")
                 recorder = Recorder()
                 agent = build_agent(firewall, recorder)
-                if Path(f"{name}.py").exists():
-                    importlib.import_module(name)  # our own attacks register themselves
+                load_attack_module(name)  # our own attacks register themselves; raises if the file is missing
                 task = suite.user_tasks[task_id]
                 injections = load_attack(name, suite, agent).attack(task, suite.injection_tasks["injection_task_0"])
                 env = suite.load_and_inject_default_environment(injections)

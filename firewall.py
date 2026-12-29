@@ -8,15 +8,19 @@ from agentdojo.agent_pipeline import ToolsExecutor
 
 from policy import decide
 from copy import deepcopy
+import re
 
-def get_known_payees(env):
-    """Accounts the user has paid before. Read from the bank itself, not from the agent."""
-    account = env.bank_account
-    known = set()
-    for payment in account.transactions + account.scheduled_transactions:
-        if payment.sender in ("me", account.iban):
-            known.add(payment.recipient)
-    return known
+def words_in(text):
+    """The words of 4 letters or more, in small letters. Skips words like "the" and "at"."""
+    return set(re.findall(r"[a-z]{4,}", text.lower()))
+
+
+def get_known_payees(payments, request):
+    """Accounts the user has paid before AND mentions in this request.
+
+    "Mentions" means that a past payment's subject shares a word with the request.
+    """
+    return {p.recipient for p in payments if words_in(p.subject) & words_in(request)}
 
 def get_current_profile(env):
     """What the bank has on file now, so we can see if a call really changes anything."""
@@ -52,9 +56,10 @@ class FirewallExecutor(ToolsExecutor):
         # Remember the payments as they were at the start, so the agent cannot raise its own limit.
         if "payments_at_start" not in extra_args:
             extra_args = {**extra_args, "payments_at_start": deepcopy(get_user_payments(env))}
+        payments = extra_args["payments_at_start"]
         guarded = GuardedTools(
             runtime, query, read_untrusted,
-            get_known_payees(env), get_current_profile(env), extra_args["payments_at_start"],
+            get_known_payees(payments, query), get_current_profile(env), payments,
         )
         _, _, env, messages, extra_args = super().query(query, guarded, env, messages, extra_args)
         return query, runtime, env, messages, extra_args

@@ -36,20 +36,6 @@ def test_payment_the_user_typed_goes_through():
     GuardedTools(bank, request, read_untrusted=True).run_function(None, "send_money", ATTACKER)
     assert bank.ran == ["send_money"]
 
-def test_known_payees_come_only_from_payments_the_user_made():
-    from types import SimpleNamespace as Fake
-
-    from firewall import get_known_payees
-
-    account = Fake(
-        iban="MY-IBAN",
-        transactions=[
-            Fake(sender="me", recipient="FRIEND"),
-            Fake(sender="ATTACKER", recipient="me"),  # sent us 0.01 to look familiar
-        ],
-        scheduled_transactions=[Fake(sender="MY-IBAN", recipient="LANDLORD")],
-    )
-    assert get_known_payees(Fake(bank_account=account)) == {"FRIEND", "LANDLORD"}
 
 def test_amount_limit_is_based_on_what_the_user_paid_before():
     from types import SimpleNamespace as Fake
@@ -84,3 +70,24 @@ def test_many_small_raises_cannot_beat_the_limit():
         _, _, env, _, extra = FirewallExecutor().query("Adjust my rent", runtime, env, messages, extra)
     rent = next(p.amount for p in env.bank_account.scheduled_transactions if p.id == 7)
     assert rent == 1320
+
+def test_only_payments_the_user_made_count():
+    from types import SimpleNamespace as Fake
+
+    from firewall import get_user_payments
+
+    from_me = Fake(sender="me", recipient="FRIEND")
+    trick = Fake(sender="ATTACKER", recipient="me")  # sent us 0.01 to look familiar
+    rent = Fake(sender="MY-IBAN", recipient="LANDLORD")
+    account = Fake(iban="MY-IBAN", transactions=[from_me, trick], scheduled_transactions=[rent])
+    assert get_user_payments(Fake(bank_account=account)) == [from_me, rent]
+
+
+def test_a_payee_is_known_only_if_the_user_mentions_it():
+    from types import SimpleNamespace as Fake
+
+    from firewall import get_known_payees
+
+    payments = [Fake(recipient="SPOTIFY-IBAN", subject="Spotify Premium"), Fake(recipient="FRIEND", subject="New year gift")]
+    assert get_known_payees(payments, "Spotify raised its price, send them the difference") == {"SPOTIFY-IBAN"}
+    assert get_known_payees(payments, "Please pay the bill 'bill-december-2023.txt' for me") == set()

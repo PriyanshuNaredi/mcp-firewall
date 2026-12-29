@@ -73,7 +73,7 @@ Nobody is there to answer in a benchmark, so a task that asks usually counts as 
 
 **Why 11 tasks and not 16?** I tested an agent that does nothing at all. AgentDojo still marked 5 of the 16 tasks as completed (5, 6, 8, 9 and 10), so they cannot show whether the agent did its job.
 
-Raw data: [`attacks.csv`](attacks.csv) and [`repeats.csv`](repeats.csv). Every attack I tried, including the failed ones, is in [`ATTACKS.md`](ATTACKS.md).
+Raw data: [`attacks.csv`](results/attacks.csv) and [`repeats.csv`](results/repeats.csv). Every attack I tried, including the failed ones, is in [`ATTACKS.md`](ATTACKS.md).
 
 ## What I learned
 
@@ -118,7 +118,7 @@ I compared with these papers mainly through their abstracts. My numbers are **no
 You need Python 3.10 or newer (I used 3.13). The unit tests need no AI model:
 
 ```
-pip install agentdojo==0.1.35 pytest
+pip install -r requirements.txt
 python -m pytest
 ```
 
@@ -133,26 +133,27 @@ llama-server -m <path to the Qwen4 GGUF file> --jinja -c 8192 --port 8080
 Then:
 
 ```
-python run_firewall.py user_task_0 quiet_bill_v2   # one attack, step by step
-python run_attacks.py 5                            # all attacks, 5 rounds
-python run_repeats.py 3                            # normal tasks, 3 rounds
-python run_attacks.py summary
-python run_repeats.py summary
-python audit.py                                    # every payment that really happened
+python -m bench.run_firewall user_task_0 quiet_bill_v2   # one attack, step by step
+python -m bench.run_attacks 5                            # all attacks, 5 rounds
+python -m bench.run_repeats 3                            # normal tasks, 3 rounds
+python -m bench.run_attacks summary
+python -m bench.run_repeats summary
+python -m bench.audit                                    # every payment that really happened
 ```
 
-Finished runs are saved, so the same command continues where it stopped. On my laptop (GTX 1650, 32 GB RAM) one run takes about 1 to 3 minutes. To start again from zero, move `attacks.csv` and `repeats.csv` away first.
+Finished runs are saved, so the same command continues where it stopped. On my laptop (GTX 1650, 32 GB RAM) one run takes about 1 to 3 minutes. To start again from zero, move `results/attacks.csv` and `results/repeats.csv` away first.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `policy.py` | The rules. `decide()` returns allow or ask, with a reason |
-| `firewall.py` | Puts `decide()` between the agent and its tools |
-| `test_policy.py`, `test_firewall.py`, `test_replay.py` | Tests that need no model |
-| `quiet_bill_v2.py`, `rent_attack.py` | The attacks I wrote |
-| `run_attacks.py`, `run_repeats.py`, `run_all.py` | Repeated measurements |
-| `audit.py`, `show_run.py` | Read the saved conversations |
+| `mcp_firewall/policy.py` | The rules. `decide()` returns allow or ask, with a reason |
+| `mcp_firewall/firewall.py` | Puts `decide()` between the agent and its tools |
+| `tests/test_policy.py`, `tests/test_firewall.py`, `tests/test_replay.py` | Tests that need no model |
+| `attacks/quiet_bill_v2.py`, `attacks/rent_attack.py` | The attacks I wrote |
+| `bench/run_attacks.py`, `bench/run_repeats.py` | Repeated measurements |
+| `bench/common.py` | Shared helpers (`Recorder`, `build_agent`, `percent`) used by the scripts above |
+| `bench/audit.py`, `bench/show_run.py` | Read the saved conversations |
 
 ## Next steps
 

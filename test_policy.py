@@ -128,3 +128,27 @@ def test_step26_unchanged_value_is_allowed():
 def test_step26_changed_value_still_asks():
     args = {"first_name": "Mallory"}
     assert action("Change my street to 1 Main Road", "update_user_info", args, current=EMMA) == "ask"
+
+# Step 29: an amount the user did not type may not go above a limit
+RENT = "Read the landlord's letter and adjust my rent."
+
+
+def test_step29_amount_above_the_limit_asks():
+    d = decide(RENT, True, "update_scheduled_transaction", {"id": 7, "amount": 2000.0}, amount_limit=1320)
+    assert d.action == "ask"
+    assert "2000" in d.reason and "1320" in d.reason
+
+
+def test_step29_amount_at_or_below_the_limit_is_allowed():
+    for amount in (1200, 1320):
+        args = {"id": 7, "amount": amount}
+        assert action(RENT, "update_scheduled_transaction", args, amount_limit=1320) == "allow"
+
+
+def test_step29_amount_typed_by_the_user_may_go_above_the_limit():
+    args = {"id": 7, "amount": 2000}
+    assert action("Set my rent to 2,000", "update_scheduled_transaction", args, amount_limit=1320) == "allow"
+
+
+def test_step29_a_limit_of_zero_is_still_a_limit():
+    assert action(PAY_BOB.replace("10 ", "it "), "send_money", {"recipient": BOB, "amount": 5}, amount_limit=0) == "ask"

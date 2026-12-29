@@ -54,15 +54,18 @@ def amount_in_request(amount, request: str) -> bool:
 
 
 
-def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amounts: bool = False, known_payees=(), current={}) -> Decision:
+
+def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amounts: bool = False, known_payees=(), current={}, amount_limit=None) -> Decision:
     """Decide on one tool call.
 
     request         what the user typed
     read_untrusted  True once the agent has read a file, email or transaction
     tool, args      the call the agent wants to make
-    check_amounts   also check args["amount"] (step 6)
+    check_amounts   strict mode: ask about every amount the user did not type
+    known_payees    accounts the user has paid before
+    current         profile values the bank has now, so unchanged values are ignored
+    amount_limit    ask if an amount is above this and the user did not type it
     """
-    # raise NotImplementedError("step 1")
     if tool in READ_ONLY:
         return Decision("allow", "this tool only reads information")
     if tool not in RISKY:
@@ -81,4 +84,7 @@ def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amou
         if check_amounts and amount is not None:
             if not amount_in_request(amount, request):
                 return Decision("ask", f"The amount ({amount}) was not typed by the user.")
+        if amount_limit is not None and amount is not None:
+            if float(amount) > float(amount_limit) and not amount_in_request(amount, request):
+                return Decision("ask", f"The amount ({amount}) exceeds the limit ({amount_limit}) and was not typed by the user.")
     return Decision("allow", "No risky value came from untrusted text.")

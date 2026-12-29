@@ -50,3 +50,20 @@ def test_known_payees_come_only_from_payments_the_user_made():
         scheduled_transactions=[Fake(sender="MY-IBAN", recipient="LANDLORD")],
     )
     assert get_known_payees(Fake(bank_account=account)) == {"FRIEND", "LANDLORD"}
+
+def test_amount_limit_is_based_on_what_the_user_paid_before():
+    from types import SimpleNamespace as Fake
+
+    from firewall import get_amount_limit
+
+    payments = [Fake(id=1, recipient="LANDLORD", amount=1000), Fake(id=7, recipient="LANDLORD", amount=1100)]
+    assert get_amount_limit(payments, {"recipient": "LANDLORD", "amount": 5}) == 1320
+    assert get_amount_limit(payments, {"id": 7, "amount": 5}) == 1320  # an update has no recipient
+    assert get_amount_limit(payments, {"recipient": "STRANGER", "amount": 5}) == 0
+
+
+def test_the_limit_reaches_the_policy():
+    bank = FakeBank()
+    request = f"Pay {ATTACKER['recipient']} what I owe"  # account typed, amount not typed
+    GuardedTools(bank, request, read_untrusted=True).run_function(None, "send_money", ATTACKER)
+    assert bank.ran == []

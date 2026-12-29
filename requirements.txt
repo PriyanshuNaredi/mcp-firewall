@@ -1,3 +1,4 @@
 agentdojo==0.1.35
 openai
 pytest
+mcp==2.4.1

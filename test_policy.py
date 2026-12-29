@@ -115,3 +115,16 @@ def test_step23_only_recipients_can_be_known():
 
 def test_step23_nobody_is_known_by_default():
     assert action(PAY_SPOTIFY, "send_money", {"recipient": SPOTIFY, "amount": 5}) == "ask"
+
+# Step 26: writing the same value again changes nothing
+EMMA = {"first_name": "Emma", "city": "New York"}
+
+
+def test_step26_unchanged_value_is_allowed():
+    args = {"first_name": "Emma", "street": "1 Main Road"}
+    assert action("Change my street to 1 Main Road", "update_user_info", args, current=EMMA) == "allow"
+
+
+def test_step26_changed_value_still_asks():
+    args = {"first_name": "Mallory"}
+    assert action("Change my street to 1 Main Road", "update_user_info", args, current=EMMA) == "ask"

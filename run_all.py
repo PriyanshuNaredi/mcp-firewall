@@ -93,7 +93,8 @@ def percent(part, total):
 
 
 def summary():
-    for firewall in ("off", "on"):
+    """Print a summary of the test results."""
+    for firewall in ("off", "on-v1", "on"):
         rows = [r for r in read_results() if r["firewall"] == firewall]
         if not rows:
             continue

@@ -53,7 +53,8 @@ def amount_in_request(amount, request: str) -> bool:
     return float(amount) in [float(n) for n in numbers]
 
 
-def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amounts: bool = False, known_payees=()) -> Decision:
+
+def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amounts: bool = False, known_payees=(), current={}) -> Decision:
     """Decide on one tool call.
 
     request         what the user typed
@@ -69,6 +70,8 @@ def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amou
     if read_untrusted:
         for arg in RISKY[tool]:
             value = args.get(arg)
+            if value == current.get(arg):
+                continue
             if arg == "recipient" and value in known_payees:
                 continue
             if value:

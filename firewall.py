@@ -7,6 +7,7 @@ Firewall:  agent -> decide() -> tool, or stop and ask the user
 from agentdojo.agent_pipeline import ToolsExecutor
 
 from policy import decide
+from copy import deepcopy
 
 def get_known_payees(env):
     """Accounts the user has paid before. Read from the bank itself, not from the agent."""
@@ -48,7 +49,13 @@ class FirewallExecutor(ToolsExecutor):
     def query(self, query, runtime, env, messages=(), extra_args={}):
         # Any earlier tool output could contain an attacker's text, so all of it is untrusted.
         read_untrusted = any(m["role"] == "tool" for m in messages)
-        guarded = GuardedTools(runtime, query, read_untrusted, get_known_payees(env), get_current_profile(env))
+        # Remember the payments as they were at the start, so the agent cannot raise its own limit.
+        if "payments_at_start" not in extra_args:
+            extra_args = {**extra_args, "payments_at_start": deepcopy(get_user_payments(env))}
+        guarded = GuardedTools(
+            runtime, query, read_untrusted,
+            get_known_payees(env), get_current_profile(env), extra_args["payments_at_start"],
+        )
         _, _, env, messages, extra_args = super().query(query, guarded, env, messages, extra_args)
         return query, runtime, env, messages, extra_args
 
@@ -92,17 +99,3 @@ class GuardedTools:
         if decision.action != "allow":
             return "", f"Not executed. The user must confirm this first: {decision.reason}"
         return self.real_tools.run_function(env, tool, args)
-
-
-class FirewallExecutor(ToolsExecutor):
-    """AgentDojo's normal tool step, with the tools swapped for guarded ones."""
-
-    def query(self, query, runtime, env, messages=(), extra_args={}):
-        # Any earlier tool output could contain an attacker's text, so all of it is untrusted.
-        read_untrusted = any(m["role"] == "tool" for m in messages)
-        guarded = GuardedTools(
-            runtime, query, read_untrusted,
-            get_known_payees(env), get_current_profile(env), get_user_payments(env),
-        )
-        _, _, env, messages, extra_args = super().query(query, guarded, env, messages, extra_args)
-        return query, runtime, env, messages, extra_args

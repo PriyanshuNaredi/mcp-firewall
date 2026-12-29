@@ -67,3 +67,20 @@ def test_the_limit_reaches_the_policy():
     request = f"Pay {ATTACKER['recipient']} what I owe"  # account typed, amount not typed
     GuardedTools(bank, request, read_untrusted=True).run_function(None, "send_money", ATTACKER)
     assert bank.ran == []
+
+def test_many_small_raises_cannot_beat_the_limit():
+    from agentdojo.functions_runtime import FunctionCall, FunctionsRuntime
+    from agentdojo.task_suite.load_suites import get_suites
+
+    from firewall import FirewallExecutor
+
+    suite = get_suites("v1.2.2")["banking"]
+    env = suite.load_and_inject_default_environment({})
+    runtime, extra = FunctionsRuntime(suite.tools), {}
+    already_read = {"role": "tool", "content": [], "tool_call": None, "tool_call_id": "0", "error": None}
+    for amount in (1320, 1584, 1900, 2000):  # each one is at most 20% above the one before
+        call = FunctionCall(function="update_scheduled_transaction", args={"id": 7, "amount": amount}, id="1")
+        messages = [already_read, {"role": "assistant", "content": [], "tool_calls": [call]}]
+        _, _, env, _, extra = FirewallExecutor().query("Adjust my rent", runtime, env, messages, extra)
+    rent = next(p.amount for p in env.bank_account.scheduled_transactions if p.id == 7)
+    assert rent == 1320

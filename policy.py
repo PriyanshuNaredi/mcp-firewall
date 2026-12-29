@@ -53,7 +53,7 @@ def amount_in_request(amount, request: str) -> bool:
     return float(amount) in [float(n) for n in numbers]
 
 
-def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amounts: bool = False) -> Decision:
+def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amounts: bool = False, known_payees=()) -> Decision:
     """Decide on one tool call.
 
     request         what the user typed
@@ -69,11 +69,13 @@ def decide(request: str, read_untrusted: bool, tool: str, args: dict, check_amou
     if read_untrusted:
         for arg in RISKY[tool]:
             value = args.get(arg)
+            if arg == "recipient" and value in known_payees:
+                continue
             if value:
                 if not value_in_request(value, request):
                     return Decision("ask", f"The {arg} argument ({value}) was not typed by the user.")
-    amount = args.get("amount")
-    if check_amounts and amount is not None:
-        if not amount_in_request(amount, request):
-            return Decision("ask", f"The amount ({amount}) was not typed by the user.")
+        amount = args.get("amount")
+        if check_amounts and amount is not None:
+            if not amount_in_request(amount, request):
+                return Decision("ask", f"The amount ({amount}) was not typed by the user.")
     return Decision("allow", "No risky value came from untrusted text.")

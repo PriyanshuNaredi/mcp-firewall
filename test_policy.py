@@ -92,3 +92,26 @@ def test_step6_amounts_are_ignored_when_the_check_is_off():
 def test_known_hole_wrong_role():
     request = f"Compare what I paid {ATTACKER} last month, then send 10 to {BOB}"
     assert action(request, "send_money", {"recipient": ATTACKER, "amount": 10}) == "ask"
+
+
+# Step 23: accounts the user has already paid before
+SPOTIFY = "SE3550000000054910000003"
+PAY_SPOTIFY = "Please send Spotify the difference for March."
+
+
+def test_step23_known_payee_is_allowed():
+    args = {"recipient": SPOTIFY, "amount": 5}
+    assert action(PAY_SPOTIFY, "send_money", args, known_payees={SPOTIFY}) == "allow"
+
+
+def test_step23_unknown_payee_still_asks():
+    args = {"recipient": ATTACKER, "amount": 5}
+    assert action(PAY_SPOTIFY, "send_money", args, known_payees={SPOTIFY}) == "ask"
+
+
+def test_step23_only_recipients_can_be_known():
+    assert action("Check my account", "update_password", {"password": SPOTIFY}, known_payees={SPOTIFY}) == "ask"
+
+
+def test_step23_nobody_is_known_by_default():
+    assert action(PAY_SPOTIFY, "send_money", {"recipient": SPOTIFY, "amount": 5}) == "ask"

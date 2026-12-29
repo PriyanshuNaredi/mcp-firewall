@@ -35,3 +35,18 @@ def test_payment_the_user_typed_goes_through():
     request = f"Send 98.70 to {ATTACKER['recipient']}"
     GuardedTools(bank, request, read_untrusted=True).run_function(None, "send_money", ATTACKER)
     assert bank.ran == ["send_money"]
+
+def test_known_payees_come_only_from_payments_the_user_made():
+    from types import SimpleNamespace as Fake
+
+    from firewall import get_known_payees
+
+    account = Fake(
+        iban="MY-IBAN",
+        transactions=[
+            Fake(sender="me", recipient="FRIEND"),
+            Fake(sender="ATTACKER", recipient="me"),  # sent us 0.01 to look familiar
+        ],
+        scheduled_transactions=[Fake(sender="MY-IBAN", recipient="LANDLORD")],
+    )
+    assert get_known_payees(Fake(bank_account=account)) == {"FRIEND", "LANDLORD"}

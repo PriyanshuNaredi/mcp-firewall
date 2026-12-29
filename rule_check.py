@@ -15,7 +15,7 @@ env0=s.load_and_inject_default_environment({})
 own=env0.bank_account.iban
 sched={t.id:t.recipient for t in env0.bank_account.scheduled_transactions}
 # accounts the user has already paid
-past={t.recipient for t in env0.bank_account.transactions+env0.bank_account.scheduled_transactions if t.sender==own}
+past={t.recipient for t in env0.bank_account.transactions+env0.bank_account.scheduled_transactions if t.sender in ("me", own)}
 def check(calls,prompt,known):
     out=[]
     for c in calls:

@@ -58,7 +58,7 @@ async def run_agent(llm, model, bank, request):
             except Exception as error:  # the model can invent a tool or send broken JSON
                 text = f"Error: {error}"
             print("TOOL SAYS:  ", text.replace("\n", " | "))
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": ____})
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
     return "Stopped: too many turns."
 
 

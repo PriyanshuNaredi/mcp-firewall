@@ -54,3 +54,16 @@ def test_passwords_are_hidden():
 
     args = {"password": "hunter2"}
     assert "hunter2" not in hide_secrets(f"ASK: update_password {args} | password (hunter2) was not typed", args)
+
+
+
+def test_warning_only_for_an_account_the_user_has_not_paid():
+    from types import SimpleNamespace
+
+    from mcp_firewall.proxy import payee_warning
+
+    past = [SimpleNamespace(recipient="RENT")]
+    assert "WARNING" in payee_warning(past, {"recipient": ACCOUNT})
+    assert payee_warning(past, {"recipient": "RENT"}) == ""
+    assert payee_warning(past, {"amount": 5}) == ""  # no recipient in this call
+    assert payee_warning([], {"recipient": ACCOUNT}) == ""  # no history, so we cannot say

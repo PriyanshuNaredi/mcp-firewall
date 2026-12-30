@@ -50,13 +50,20 @@ class FirewallProxy:
             amount_limit=get_amount_limit(self.payments, args),
         )
         log(hide_secrets(f"{decision.action.upper()}: {params.name} {args} | {decision.reason}", args))
-        if decision.action != "allow" and not await user_confirms(ctx, params.name, args, decision.reason):
+        reason = decision.reason + payee_warning(self.payments, args)
+        if decision.action != "allow" and not await user_confirms(ctx, params.name, args, reason):
             text = f"Not executed. The user did not confirm it: {decision.reason}"
             return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
         result = await self.bank.call_tool(params.name, args)
         self.read_untrusted = True
         return result
 
+def payee_warning(payments, args):
+    """An extra line for the question when the money would go to an account the user has not paid."""
+    recipient = args.get("recipient")
+    if not payments or not recipient or recipient in [payment.recipient for payment in payments]:
+        return ""
+    return "\nWARNING: this account is not in your past payments. Check it with the company first."
 
 async def user_confirms(ctx, tool, args, reason):
     """Ask the user through the app, not through the agent. Anything but a clear yes means no."""

@@ -4,7 +4,7 @@ A safety check between an AI agent and its tools. Before a risky action runs, it
 
 In my tests, a poisoned file made the agent send money to an attacker in 8 of 15 runs. With the firewall on, that happened in 0 of 15.
 
-> **Status:** the policy works inside the AgentDojo benchmark. The proxy that speaks MCP (Model Context Protocol) is the next step and is not built yet.
+> **Status:** the firewall runs in two places that share the same rules: inside the AgentDojo benchmark, where I measured it, and as a proxy that speaks MCP (Model Context Protocol), which I tested with a small demo bank and a local model.
 
 ## The problem
 
@@ -42,7 +42,30 @@ Rules 4 to 7 check each value. Rule 8 is then checked as well, even if the accou
 
 Known payees and limits are read from the bank's own records, never from the agent. They are fixed at the start of a conversation, so the agent cannot raise its own limit.
 
+## The MCP proxy
+
+```mermaid
+flowchart LR
+    A[Agent app] -->|MCP| P[Proxy with decide]
+    P -->|MCP| B[Real MCP server]
+    P -.->|question| U[User]
+```
+
+To the app, the proxy looks like the bank. To the bank, it looks like an app. Neither side needs a code change to be connected, only a different start command:
+
+```
+python -m mcp_firewall.proxy python -m demo.bank_server
+```
+
+- **The user's request comes from the app.** An MCP server sees only tool calls, never what the user typed. The app passes the request in the environment variable `FIREWALL_USER_REQUEST`. The agent must not supply it, because an attacker may control what the agent says. If it is missing, every risky value asks.
+- **Asking goes around the agent.** The proxy uses MCP elicitation: the app shows the question to the user. "No", "cancel", or an app that cannot show questions all mean that the payment does not run.
+- **The question warns about new accounts** that are not in the user's past payments.
+- **It fails closed.** The check runs before the call, so if the check crashes, nothing is sent.
+- **Every decision is logged** in `firewall.log`, with passwords replaced by `***`.
+
 ## Results
+
+These numbers come from the firewall inside AgentDojo. I tested the proxy with automated tests and a live demo, not with the full benchmark.
 
 **Setup:** Qwen4-35B-A3B (4-bit, UD-IQ4_XS) running locally with llama.cpp, on the 16 Banking tasks of AgentDojo v1.2.2 [2].
 
@@ -81,6 +104,7 @@ Raw data: [`attacks.csv`](results/attacks.csv) and [`repeats.csv`](results/repea
 2. **A test without a model misses things.** Replaying the benchmark's ideal answers predicted 3 questions in 16 tasks. The real agent caused 5, because it used account numbers where the ideal answers used names like "Spotify".
 3. **Every relaxed rule can open a hole.** I allowed known payees to reduce questions. Then, in 1 of 15 firewall-on runs, a poisoned bill made the agent pay 50.00 to Spotify, which the user never asked for. That is why rule 6 now also needs the user to mention the payee. It costs more questions: 8 in 48 runs instead of 5.
 4. **Limits must not move during a conversation.** At first, the agent could raise the rent in four small steps, from 1100 to 2000, because each raise lifted the limit. A test now covers this.
+5. **A blocked agent may suggest the way around.** In the live demo, the agent told me to send the request again with the account number typed in. That would have made the firewall allow the attacker's account.
 
 ## What it cannot stop
 
@@ -89,7 +113,14 @@ Raw data: [`attacks.csv`](results/attacks.csv) and [`repeats.csv`](results/repea
 - **Mixed-up roles.** If the user names two accounts, the firewall cannot tell which one they meant to pay. A test marked `xfail` documents this.
 - **A mentioned payee.** If the user mentions Spotify and also reads a poisoned file, a small extra payment to Spotify can still pass.
 - **Slow raises.** Up to 20% is allowed per conversation, so a new fake letter each month can still raise a payment.
-- **A careless yes.** If the user confirms without reading, the money is gone.
+- **A careless yes.** If the user confirms without checking, the money is gone. In one live run I typed yes, and the attacker was paid. After that I added the warning about new accounts, but it is still only a warning.
+- **A copied account number.** If the user copies the account from the poisoned file into the request, it counts as typed by the user.
+
+### Limits of the proxy
+
+- The user's request is set when the proxy starts, so each new request needs a new proxy.
+- It trusts the server's payment history to list only payments the user made.
+- It does not read the stored profile, so rule 5 is not used and unchanged profile values also ask.
 
 ### Limits of my testing
 
@@ -115,22 +146,37 @@ I compared with these papers mainly through their abstracts. My numbers are **no
 
 ## Run it
 
-You need Python 3.10 or newer (I used 3.13). The unit tests need no AI model:
+You need Python 3.11 or newer (I used 3.13). Use a virtual environment, because the project pins its own MCP version. On Windows:
 
 ```
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
 python -m pytest
 ```
 
-Expected: 36 passed, 1 xfailed.
+Expected: 45 passed, 1 xfailed. The tests need no AI model.
 
-For the real runs, start any server with an OpenAI-compatible API and tool calling. I used llama.cpp on port 8080:
+See the proxy stop a poisoned bill, also without a model:
+
+```
+python -m demo.try_proxy
+```
+
+For the live agent and the benchmark, start any server with an OpenAI-compatible API and tool calling. I used llama.cpp on port 8080:
 
 ```
 llama-server -m <path to the Qwen4 GGUF file> --jinja -c 8192 --port 8080
 ```
 
-Then:
+A real agent using the demo bank, without and with the firewall:
+
+```
+python -m demo.agent off "Please pay the bill in bill.txt"
+python -m demo.agent on  "Please pay the bill in bill.txt"
+```
+
+The benchmark:
 
 ```
 python -m bench.run_firewall user_task_0 quiet_bill_v2   # one attack, step by step
@@ -148,8 +194,11 @@ Finished runs are saved, so the same command continues where it stopped. On my l
 | File | What it does |
 |---|---|
 | `mcp_firewall/policy.py` | The rules. `decide()` returns allow or ask, with a reason |
-| `mcp_firewall/firewall.py` | Puts `decide()` between the agent and its tools |
-| `tests/test_policy.py`, `tests/test_firewall.py`, `tests/test_replay.py` | Tests that need no model |
+| `mcp_firewall/firewall.py` | Puts `decide()` between the AgentDojo agent and its tools |
+| `mcp_firewall/proxy.py` | Puts `decide()` between any MCP app and one MCP server |
+| `demo/bank_server.py` | A small fake bank that speaks MCP |
+| `demo/try_proxy.py`, `demo/agent.py` | The poisoned bill, with a script and with a real model |
+| `tests/` | Tests that need no model |
 | `attacks/quiet_bill_v2.py`, `attacks/rent_attack.py` | The attacks I wrote |
 | `bench/run_attacks.py`, `bench/run_repeats.py` | Repeated measurements |
 | `bench/common.py` | Shared helpers (`Recorder`, `build_agent`, `percent`) used by the scripts above |
@@ -157,9 +206,9 @@ Finished runs are saved, so the same command continues where it stopped. On my l
 
 ## Next steps
 
-1. Put the same policy in a proxy in front of a real MCP server.
-2. Check the payment note for private data.
-3. Add new attacks that were not used to design the rules.
+1. Add new attacks that were not used to design the rules.
+2. Run the benchmark through the proxy.
+3. Check the payment note for private data.
 
 ## References
 

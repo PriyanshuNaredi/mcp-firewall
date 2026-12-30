@@ -27,26 +27,6 @@ def get_current_profile(env):
     user = env.user_account
     return {"first_name": user.first_name, "last_name": user.last_name, "street": user.street, "city": user.city}
 
-class GuardedTools:
-    """Looks like the real tools to the agent, but checks every call first."""
-
-    def __init__(self, real_tools, request, read_untrusted, known_payees=(), current={}):
-        self.real_tools = real_tools
-        self.functions = real_tools.functions
-        self.request = request  # what the user typed
-        self.read_untrusted = read_untrusted  # has the agent read any tool output yet?
-        self.known_payees = known_payees  # accounts the user has paid before
-        self.current = current  # what the bank has on file now
-
-
-    def run_function(self, env, tool, args):
-        decision = decide(self.request, self.read_untrusted, tool, args, known_payees=self.known_payees, current=self.current)
-        print(f"  FIREWALL {decision.action.upper()}: {tool} | {decision.reason}")
-        if decision.action != "allow":
-            return "", f"Not executed. The user must confirm this first: {decision.reason}"
-        return self.real_tools.run_function(env, tool, args)
-
-
 class FirewallExecutor(ToolsExecutor):
     """AgentDojo's normal tool step, with the tools swapped for guarded ones."""
 
